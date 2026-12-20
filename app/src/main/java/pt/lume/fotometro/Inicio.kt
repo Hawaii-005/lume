@@ -7,6 +7,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +50,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +93,7 @@ fun EcraInicio(estado: LumeEstado) {
             Text(".", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.acento2)
             Spacer(Modifier.weight(1f))
             Text(
-                "Universal · M",
+                "M · UNIVERSAL",
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 color = p.textoMudo
@@ -194,13 +203,18 @@ private fun CartaoCombinacao(estado: LumeEstado) {
             }
         }
 
+        val tSug = Exposicao.tempoSugerido(
+            if (valido) estado.evCena else 12.0, estado.iso, estado.abertura,
+            estado.comp, estado.nd, if (estado.cpl) Exposicao.CPL_PARAGENS else 0.0
+        )
+        val fora = valido && (tSug > 60.0 || tSug < 1.0 / 16000)
         val veredito = when {
             !valido -> "Sem leitura desta fonte."
             kotlin.math.abs(d) <= 0.2 ->
                 "Exposição certa. Marca ISO ${estado.iso} · f/${fmtAbertura(estado.abertura)} · ${estado.tempo.rotulo} na tua câmara, em modo M."
             d > 0 -> "Sobreexposta ${Exposicao.fmt1(d)} pontos. Toca em Aplicar sugestão."
             else -> "Subexposta ${Exposicao.fmt1(-d)} pontos. Toca em Aplicar sugestão."
-        }
+        } + if (fora) " Fora da escala — mexe no ISO ou na abertura." else ""
         Text(veredito, color = p.textoMudo, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
 
         val avisos = estado.avisos()
@@ -577,7 +591,7 @@ private fun AbaNd(estado: LumeEstado) {
         Text(
             when {
                 estado.nd == 0 -> "Escolhe um ND na zona do polegar (ND64 para água sedosa, ND1000 para nuvens em movimento)."
-                final > 30 -> "Modo Bulb: ${Exposicao.formatarTempo(final)} passa dos 30 s do obturador. Usa temporizador e liga a redução de ruído de longa exposição na câmara."
+                final > 30 -> "Modo Bulb: ${Exposicao.formatarTempo(final)} — a maioria das câmaras só temporiza até aos 30 s; usa o temporizador do Lume e liga a redução de ruído de longa exposição."
                 final > 1 -> "Tripé obrigatório a ${Exposicao.formatarTempo(final)}. Espelho levantado e disparador remoto evitam vibração."
                 else -> "Ainda dá para segurar com cuidado, mas o efeito de longa exposição pede ND mais forte."
             },
@@ -654,12 +668,12 @@ private fun CartaoRodas(estado: LumeEstado) {
     Cartao(padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Rotulo("Ajustar · polegar", Modifier.weight(1f), cor = p.acento)
-            Rotulo("Toca no vizinho", cor = p.textoMudo, tamanho = 10)
+            Rotulo("Desliza para rodar · toca no vizinho", cor = p.textoMudo, tamanho = 9)
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Roda("ap", "Abertura", estado, p) { estado.stepWheel("ap", it) }
-            Roda("sh", "Velocidade", estado, p) { estado.stepWheel("sh", it) }
-            Roda("iso", "ISO", estado, p) { estado.stepWheel("iso", it) }
+            Roda("ap", "Abertura", estado, p)
+            Roda("sh", "Velocidade", estado, p)
+            Roda("iso", "ISO", estado, p)
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -684,28 +698,28 @@ private fun androidx.compose.foundation.layout.RowScope.Roda(
     chave: String,
     nome: String,
     estado: LumeEstado,
-    p: Paleta,
-    passo: (Int) -> Unit
+    p: Paleta
 ) {
     val travado = estado.locks[chave] == true
-    val vizinhoAcima: String
-    val vizinhoAbaixo: String
-    val atual: String
+    val itens: List<String>
+    val posAtual: Int
+    val posParaEstado: (Int) -> Int
     when (chave) {
         "ap" -> {
-            vizinhoAcima = ABERTURAS.getOrNull(estado.apIdx + 1)?.let { "f/${fmtAbertura(it)}" } ?: "—"
-            vizinhoAbaixo = ABERTURAS.getOrNull(estado.apIdx - 1)?.let { "f/${fmtAbertura(it)}" } ?: "—"
-            atual = "f/${fmtAbertura(estado.abertura)}"
+            itens = ABERTURAS.reversed().map { "f/${fmtAbertura(it)}" }
+            posAtual = ABERTURAS.lastIndex - estado.apIdx
+            posParaEstado = { ABERTURAS.lastIndex - it }
         }
         "sh" -> {
-            vizinhoAcima = estado.tempos.getOrNull(estado.shIdx + 1)?.rotulo ?: "—"
-            vizinhoAbaixo = estado.tempos.getOrNull(estado.shIdx - 1)?.rotulo ?: "—"
-            atual = estado.tempo.rotulo
+            val t = estado.tempos
+            itens = t.reversed().map { it.rotulo }
+            posAtual = t.lastIndex - estado.shIdx
+            posParaEstado = { t.lastIndex - it }
         }
         else -> {
-            vizinhoAcima = estado.isos.getOrNull(estado.isoIdx + 1)?.toString() ?: "—"
-            vizinhoAbaixo = estado.isos.getOrNull(estado.isoIdx - 1)?.toString() ?: "—"
-            atual = estado.iso.toString()
+            itens = estado.isos.map { it.toString() }
+            posAtual = estado.isoIdx
+            posParaEstado = { it }
         }
     }
     Column(
@@ -727,26 +741,64 @@ private fun androidx.compose.foundation.layout.RowScope.Roda(
                 )
             }
         }
-        Botao(
-            vizinhoAcima, { passo(1) }, Modifier.fillMaxWidth().padding(top = 3.dp),
-            corTexto = p.textoMudo, ativo = !travado && vizinhoAcima != "—",
-            padding = PaddingValues(vertical = 4.dp)
-        )
-        Box(
-            Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                .clip(RoundedCornerShape(12.dp)).background(p.superficie2),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                atual, color = p.texto, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp)
-            )
+        val lista = rememberLazyListState(initialFirstVisibleItemIndex = posAtual)
+        val snap = rememberSnapFlingBehavior(lazyListState = lista)
+        val alturaItem = 42.dp
+        val itemPx = with(LocalDensity.current) { alturaItem.toPx() }
+        var programado by remember { mutableStateOf(false) }
+        LaunchedEffect(posAtual) {
+            if (!lista.isScrollInProgress &&
+                (lista.firstVisibleItemIndex != posAtual || lista.firstVisibleItemScrollOffset != 0)
+            ) {
+                programado = true
+                lista.animateScrollToItem(posAtual)
+                programado = false
+            }
         }
-        Botao(
-            vizinhoAbaixo, { passo(-1) }, Modifier.fillMaxWidth(),
-            corTexto = p.textoMudo, ativo = !travado && vizinhoAbaixo != "—",
-            padding = PaddingValues(vertical = 4.dp)
-        )
+        LaunchedEffect(lista) {
+            snapshotFlow {
+                Triple(lista.firstVisibleItemIndex, lista.firstVisibleItemScrollOffset, lista.isScrollInProgress)
+            }.collect { (first, off, aRolar) ->
+                if (!programado && !aRolar) {
+                    val pos = if (off > itemPx / 2) (first + 1).coerceAtMost(itens.lastIndex) else first
+                    if (pos != posAtual) estado.definirIndice(chave, posParaEstado(pos))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(126.dp)) {
+            Box(
+                Modifier.align(Alignment.Center).fillMaxWidth().height(alturaItem)
+                    .clip(RoundedCornerShape(13.dp)).background(p.superficie2)
+                    .border(1.dp, p.linha, RoundedCornerShape(13.dp))
+            )
+            LazyColumn(
+                state = lista,
+                flingBehavior = snap,
+                userScrollEnabled = !travado,
+                contentPadding = PaddingValues(vertical = alturaItem),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (travado) 0.5f else 1f }
+            ) {
+                itemsIndexed(itens) { i, rot ->
+                    val atual = i == posAtual
+                    Box(
+                        Modifier.fillMaxWidth().height(alturaItem)
+                            .clickable(enabled = !travado) {
+                                if (i != posAtual) estado.definirIndice(chave, posParaEstado(i))
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            rot,
+                            color = if (atual) p.texto else p.textoMudo,
+                            fontSize = if (atual) 19.sp else 15.sp,
+                            fontWeight = if (atual) FontWeight.Bold else FontWeight.Normal,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -151,6 +151,21 @@ class LumeEstado(private val prefs: SharedPreferences) {
         resolver()
     }
 
+    fun definirIndice(chave: String, novo: Int) {
+        if (locks[chave] == true) return
+        when (chave) {
+            "ap" -> apIdx = novo.coerceIn(0, ABERTURAS.lastIndex)
+            "sh" -> shIdx = novo.coerceIn(0, tempos.lastIndex)
+            "iso" -> isoIdx = novo.coerceIn(0, isos.lastIndex)
+        }
+        ultimoEvResolvido = evCena
+        resolver(excluir = chave, ordem = when (chave) {
+            "sh" -> listOf("ap", "iso")
+            "ap" -> listOf("sh", "iso")
+            else -> listOf("sh", "ap")
+        })
+    }
+
     fun stepWheel(chave: String, delta: Int) {
         if (locks[chave] == true) return
         when (chave) {
@@ -290,8 +305,8 @@ class LumeEstado(private val prefs: SharedPreferences) {
         val out = mutableListOf<String>()
         val t = tempo.segundos
         if (t > 1.0 / 60) out += "Velocidade lenta para segurar à mão — tripé ou sobe o ISO."
-        if (flash) out += "Modo flash: mantém a velocidade igual ou abaixo da sincronização da tua câmara (consulta o manual)."
-        if (iso >= 3200) out += "ISO alto num sensor desta geração: espera ruído nas sombras."
+        if (flash) out += "Com flash, confirma a velocidade de sincronização da tua câmara — varia de modelo para modelo."
+        if (iso >= 6400) out += "ISO alto: o ruído nas sombras depende do sensor da tua câmara."
         if (evValido && evCena < 2.0) out += "Luz muito fraca: a leitura perde confiança abaixo de EV 2."
         return out
     }

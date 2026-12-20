@@ -107,8 +107,8 @@ class ExposicaoTest {
     @Test fun formatos() {
         assertEquals("1/250", Exposicao.formatarTempo(1.0 / 250.0))
         assertEquals("4,1 s", Exposicao.formatarTempo(4.096))
-        assertEquals("30″", TEMPOS.first().rotulo)
-        assertEquals("1/8000", TEMPOS.last().rotulo)
+        assertEquals("60″", TEMPOS.first().rotulo)
+        assertEquals("1/16000", TEMPOS.last().rotulo)
         assertEquals("+1⅓", rotuloCompensacao(1.3333))
         assertEquals("−⅔", rotuloCompensacao(-0.6667))
         assertEquals("0", rotuloCompensacao(0.0))
@@ -116,11 +116,11 @@ class ExposicaoTest {
 
     @Test fun escalasUniversais() {
         assertEquals(50, ISO_TODOS.first())
-        assertEquals(102400, ISO_TODOS.last())
-        assertEquals(0.95, ABERTURAS.first(), 1e-9)
-        assertEquals(64.0, ABERTURAS.last(), 1e-9)
-        assertEquals(30.0, TEMPOS.first().segundos, 1e-9)
-        assertEquals(1.0 / 8000, TEMPOS.last().segundos, 1e-12)
+        assertEquals(51200, ISO_TODOS.last())
+        assertEquals(1.0, ABERTURAS.first(), 1e-9)
+        assertEquals(32.0, ABERTURAS.last(), 1e-9)
+        assertEquals(60.0, TEMPOS.first().segundos, 1e-9)
+        assertEquals(1.0 / 16000, TEMPOS.last().segundos, 1e-12)
         assertTrue(ISO_TODOS.zipWithNext().all { it.first < it.second })
         assertTrue(ABERTURAS.zipWithNext().all { it.first < it.second })
         assertTrue(TEMPOS.zipWithNext().all { it.first.segundos > it.second.segundos })

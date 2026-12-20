@@ -7,10 +7,10 @@ App Android nativa (Kotlin, Jetpack Compose, CameraX, minSdk 26) para medir luz 
 - **Fontes**: sensor de luz ambiente (incidente, predefinido ao abrir), câmara traseira e câmara frontal (refletida). Calibração independente por fonte.
 - **Matemática**: EV100 = log₂(N²/t); incidente lux ≈ 2,5 × 2^EV; refletida a partir da pré-visualização com K = 12,5; compensação em terços, ND e CPL/PL (−1,5 EV); combinações equivalentes nos incrementos padrão da fotografia, em terços.
 - **Ecrã principal**: combinação abertura · velocidade · ISO em tamanho grande, arco de lux logarítmico (1 a 100K), EV e foot-candles, unidades alternáveis, bloquear leitura.
-- **Rodas** de Abertura / Velocidade / ISO com vizinhos esbatidos e cadeado por roda.
+- **Rodas de scroll** de Abertura / Velocidade / ISO: deslizar o polegar roda com inércia e encaixe em cada terço, tocar num vizinho salta para ele, cadeado por roda.
 - **Multiponto** na câmara: toca em vários pontos; EV de cada ponto, média e contraste da cena.
 - **Estúdio**: histograma ao vivo, Kelvin estimado (com tradução para balanço de brancos da câmara), zebras de queimadas/escuras com limiares ajustáveis, calculadora ND e longa exposição com temporizador Bulb, rácios principal/preenchimento a partir de duas leituras incidentes.
-- **Escalas universais** em terços de ponto: ISO 50–102400, abertura f/0.95–f/64, velocidade 30 s–1/8000. Aviso genérico de velocidade lenta e, em modo flash, lembrete para manter a velocidade igual ou abaixo da sincronização da câmara.
+- **Escalas universais** em terços de ponto: ISO 50–51200, abertura f/1.0–f/32, velocidade 60 s–1/16000. Aviso genérico de velocidade lenta e, em modo flash, lembrete para manter a velocidade igual ou abaixo da sincronização da câmara.
 - **Medições salvas** (data, fonte, EV, lux, combinação), **calibração** por fonte, **definições** (perfil, unidade, modo flash, ecrã sempre ligado com brilho controlado).
 - Modo claro/escuro automático a seguir o sistema.
 
