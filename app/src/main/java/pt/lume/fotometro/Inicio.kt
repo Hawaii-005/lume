@@ -2,6 +2,7 @@ package pt.lume.fotometro
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +87,7 @@ fun EcraInicio(estado: LumeEstado) {
         if (estado.fonte != Fonte.SENSOR && !temPermissao) launcher.launch(Manifest.permission.CAMERA)
     }
 
-    Column(Modifier.fillMaxSize().background(p.fundo)) {
+    Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -118,10 +121,14 @@ fun EcraInicio(estado: LumeEstado) {
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Botao(
-                    "Aplicar sugestão", { estado.aplicarSugestao() }, Modifier.weight(1.2f),
+                    "Aplicar", { estado.aplicarSugestao() }, Modifier.weight(1.1f),
                     fundo = p.acento, corTexto = p.sobreAcento
                 )
-                Botao("Guardar medição", { estado.guardarMedicao() }, Modifier.weight(1f))
+                Botao("Guardar", { estado.guardarMedicao() }, Modifier.weight(0.9f))
+                Botao("CSV", {
+                    val path = exportarCsv(ctx, estado)
+                    Toast.makeText(ctx, "CSV guardado: $path", Toast.LENGTH_LONG).show()
+                }, Modifier.weight(0.7f))
             }
             Spacer(Modifier.height(96.dp))
         }
@@ -202,6 +209,10 @@ private fun CartaoCombinacao(estado: LumeEstado) {
                 Text(it, fontSize = 10.sp, color = p.textoMudo, fontFamily = FontFamily.Monospace)
             }
         }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(if (estado.calibrado(estado.fonte)) "Margem ±10% · calibrado" else "Margem ±30% · sem calibrar")
+            if (estado.cintilacao) Chip("Luz instável · cintilação", cor = p.aviso)
+        }
 
         val tSug = Exposicao.tempoSugerido(
             if (valido) estado.evCena else 12.0, estado.iso, estado.abertura,
@@ -244,13 +255,19 @@ private fun CartaoArco(estado: LumeEstado) {
     val frac = if (valido) (log10(maxOf(1.0, lux)) / 5.0).coerceIn(0.0, 1.0).toFloat() else 0f
 
     Cartao(padding = 10.dp) {
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
             val w = size.width
             val h = size.height
             val cx = w / 2
-            val cy = h * 0.9f
-            val r = min(cx - 14.dp.toPx(), cy * 0.9f)
+            val cy = h * 0.86f
+            val r = min(cx - 16.dp.toPx(), cy * 0.86f)
             val sw = 22.dp.toPx()
+            drawArc(
+                color = p.textoMudo.copy(alpha = 0.18f),
+                startAngle = 180f, sweepAngle = 180f, useCenter = false,
+                topLeft = Offset(cx - r, cy - r), size = Size(2 * r, 2 * r),
+                style = Stroke(width = sw + 2.dp.toPx(), cap = StrokeCap.Round)
+            )
             drawArc(
                 brush = Brush.horizontalGradient(
                     listOf(Color(0xFF2B3038), Color(0xFF1D99F3), Color(0xFFFFF3D6)),
@@ -267,7 +284,7 @@ private fun CartaoArco(estado: LumeEstado) {
             drawCircle(Color.White, 3.dp.toPx(), Offset(mx, my))
 
             val tp = android.graphics.Paint().apply {
-                color = p.textoMudo.toArgb()
+                color = p.texto.toArgb()
                 textSize = 10.sp.toPx()
                 textAlign = android.graphics.Paint.Align.CENTER
                 isAntiAlias = true
@@ -276,7 +293,7 @@ private fun CartaoArco(estado: LumeEstado) {
             val marcas = listOf("1" to 0.0, "10" to 1.0, "100" to 2.0, "1K" to 3.0, "10K" to 4.0, "100K" to 5.0)
             marcas.forEach { (txt, dec) ->
                 val a = Math.toRadians(180.0 + dec / 5.0 * 180.0)
-                val raio = r + 14.dp.toPx()
+                val raio = r + 26.dp.toPx()
                 tp.textAlign = when {
                     dec <= 0.01 -> android.graphics.Paint.Align.RIGHT
                     dec >= 4.99 -> android.graphics.Paint.Align.LEFT
@@ -307,8 +324,10 @@ private fun CartaoArco(estado: LumeEstado) {
                         ValorMono(principal, 20, p.laranja)
                         Text(" $unidade", fontSize = 11.sp, color = p.textoMudo, fontWeight = FontWeight.SemiBold)
                     }
+                    val cd = Exposicao.luminancia(ev)
                     Text(
-                        "EV ${Exposicao.formatarEv(ev)} · ${Exposicao.formatarFc(fc)} fc · ${Exposicao.formatarLux(lux)} lx",
+                        "EV ${Exposicao.formatarEv(ev)} · ${Exposicao.formatarFc(fc)} fc · ${Exposicao.formatarLux(lux)} lx" +
+                            (if (estado.fonte != Fonte.SENSOR) " · ${Exposicao.formatarFc(cd)} cd/m²" else ""),
                         fontSize = 11.sp, color = p.textoMudo, fontFamily = FontFamily.Monospace
                     )
                 } else {
@@ -331,13 +350,14 @@ private fun CartaoSensor(estado: LumeEstado) {
         if (estado.luxSensor == null) {
             Text("Este telemóvel não tem sensor de luz ambiente (TYPE_LIGHT).", color = p.aviso, fontSize = 13.sp)
         }
+        Text("Posição incidente", color = p.texto, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text(
-            "Incidente: aponta o telemóvel à luz que cai sobre o assunto, junto a ele, virado para a câmara.",
-            color = p.textoMudo, fontSize = 13.sp
+            "Junto ao assunto, telemóvel apontado à câmara. O sensor vê um cone estreito — não tem a cúpula de um fotómetro dedicado — por isso não faças sombra com o corpo nem o inclines para o chão; uma tampa difusora barata alarga o cone.",
+            color = p.textoMudo, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
         )
         Text(
-            "Sem cúpula difusora a leitura é aproximada — o sensor do telemóvel desvia tipicamente 0,5 a 1 ponto. Calibra em Calibração.",
-            color = p.textoMudo.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+            "Sem calibração o sensor do telemóvel desvia tipicamente 0,5 a 1 ponto. Calibra em dois pontos, em Calibração.",
+            color = p.textoMudo.copy(alpha = 0.85f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
         )
     }
 }
@@ -448,6 +468,40 @@ private fun CartaoCamara(estado: LumeEstado, temPermissao: Boolean, pedirPermiss
                     padding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
+            FaixaZonas(estado)
+            val contraste = estado.contrastePontos()
+            if (contraste >= 4.0) {
+                Text(
+                    "Contraste ${Exposicao.formatarEv(contraste)} pontos — bracketing sugerido: −2 · 0 · +2 EV (três fotogramas), ou −4 · −2 · 0 · +2 · +4 para HDR.",
+                    color = p.texto, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(6.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(p.superficie2.copy(alpha = 0.7f))
+                        .padding(10.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FaixaZonas(estado: LumeEstado) {
+    val p = LocalPaleta.current
+    val zonas = estado.pontos.map { estado.zonaDoPonto(it) }.toSet()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Exposicao.ZONAS.forEachIndexed { i, nome ->
+            val on = (i + 1) in zonas
+            val cinza = 30 + i * 26
+            Box(
+                Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(7.dp))
+                    .background(Color(cinza, cinza, cinza))
+                    .border(if (on) 2.dp else 0.dp, if (on) p.laranja else Color.Transparent, RoundedCornerShape(7.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(nome, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (i < 4) Color.White else Color(0xFF1D1D1F))
+            }
         }
     }
 }
@@ -455,8 +509,8 @@ private fun CartaoCamara(estado: LumeEstado, temPermissao: Boolean, pedirPermiss
 @Composable
 private fun CartaoFerramentas(estado: LumeEstado) {
     val p = LocalPaleta.current
-    val chaves = listOf("hist", "kelvin", "nd", "ratio")
-    val cabecalhos = listOf("Histograma", "Kelvin", "ND · Longa", "Rácios")
+    val chaves = listOf("hist", "kelvin", "nd", "ratio", "cine")
+    val cabecalhos = listOf("Histograma", "Kelvin", "ND · Longa", "Rácios", "Cinema")
     Cartao {
         Segmentado(cabecalhos, chaves.indexOf(estado.ferramenta).coerceAtLeast(0)) {
             estado.ferramenta = chaves[it]
@@ -466,6 +520,7 @@ private fun CartaoFerramentas(estado: LumeEstado) {
             "kelvin" -> AbaKelvin(estado)
             "nd" -> AbaNd(estado)
             "ratio" -> AbaRacios(estado)
+            "cine" -> AbaCinema(estado)
         }
     }
 }
@@ -559,6 +614,25 @@ private fun AbaKelvin(estado: LumeEstado) {
             "Estimativa dos ganhos de balanço de brancos da pré-visualização — não é medição de laboratório.",
             color = p.textoMudo, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
         )
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Rotulo("Igualar a")
+            listOf(5600 to "Dia", 3200 to "Tungsténio").forEach { (alvo, nome) ->
+                val on = estado.gelAlvo == alvo
+                Botao(
+                    nome, { estado.definirGelAlvo(alvo) },
+                    fundo = if (on) p.acento else null,
+                    corTexto = if (on) p.sobreAcento else p.texto,
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        if (k != null) {
+            val m = Exposicao.mireds(estado.gelAlvo, k)
+            Text(
+                "Gelatina sugerida: ${Exposicao.sugestaoGelatina(estado.gelAlvo, k)} · ${if (m >= 0) "+" else "−"}${kotlin.math.abs(m)} mired",
+                color = p.texto, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+            )
+        }
     }
 }
 
@@ -607,6 +681,42 @@ private fun AbaNd(estado: LumeEstado) {
                 corTexto = p.sobreAcento
             )
         }
+    }
+}
+
+@Composable
+private fun AbaCinema(estado: LumeEstado) {
+    val p = LocalPaleta.current
+    val fpsLista = listOf(24, 25, 30, 50, 60)
+    val angulos = listOf(90, 144, 180, 270, 360)
+    val fi = fpsLista.indexOf(estado.fps).coerceAtLeast(0)
+    val ai = angulos.indexOf(estado.angulo).coerceAtLeast(0)
+    val precisa = 360.0 * estado.fps / estado.angulo
+    Column(Modifier.padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Ciclo("Fotogramas / s", "${estado.fps} fps", Modifier.weight(1f),
+                { estado.definirFps(fpsLista[(fi - 1).coerceAtLeast(0)]) },
+                { estado.definirFps(fpsLista[(fi + 1).coerceAtMost(fpsLista.lastIndex)]) })
+            Ciclo("Ângulo de obturador", "${estado.angulo}°", Modifier.weight(1f),
+                { estado.definirAngulo(angulos[(ai - 1).coerceAtLeast(0)]) },
+                { estado.definirAngulo(angulos[(ai + 1).coerceAtMost(angulos.lastIndex)]) })
+        }
+        val tCine = Exposicao.tempoCinema(estado.fps, estado.angulo)
+        val rotulo = TEMPOS.minByOrNull { kotlin.math.abs(Exposicao.log2(it.segundos / tCine)) }?.rotulo ?: Exposicao.formatarTempo(tCine)
+        val ev = if (estado.evValido) estado.evCena else 12.0
+        val ndNeed = Exposicao.ndParaCinema(estado.fps, estado.angulo, ev, estado.iso, estado.abertura)
+        Text(
+            "${estado.fps} fps a ${estado.angulo}° → $rotulo" + (if (estado.angulo == 180) " (regra dos 180° = 1/${2 * estado.fps})" else ""),
+            color = p.texto, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp)
+        )
+        Text(
+            when {
+                ndNeed > 0.5 -> "Para manteres f/${fmtAbertura(estado.abertura)} nesta luz precisas de cerca de ND de ${Exposicao.formatarEv(ndNeed)} pontos."
+                ndNeed < -0.5 -> "Luz a menos para f/${fmtAbertura(estado.abertura)}: abre a lente ou sobe o ISO ${Exposicao.formatarEv(-ndNeed)} pontos."
+                else -> "A abertura atual já acerta nesta velocidade."
+            },
+            color = p.textoMudo, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }
 
@@ -701,6 +811,7 @@ private fun androidx.compose.foundation.layout.RowScope.Roda(
     p: Paleta
 ) {
     val travado = estado.locks[chave] == true
+    val haptic = LocalHapticFeedback.current
     val itens: List<String>
     val posAtual: Int
     val posParaEstado: (Int) -> Int
@@ -761,7 +872,10 @@ private fun androidx.compose.foundation.layout.RowScope.Roda(
             }.collect { (first, off, aRolar) ->
                 if (!programado && !aRolar) {
                     val pos = if (off > itemPx / 2) (first + 1).coerceAtMost(itens.lastIndex) else first
-                    if (pos != posAtual) estado.definirIndice(chave, posParaEstado(pos))
+                    if (pos != posAtual) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        estado.definirIndice(chave, posParaEstado(pos))
+                    }
                 }
             }
         }

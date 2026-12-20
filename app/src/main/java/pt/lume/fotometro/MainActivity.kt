@@ -10,7 +10,10 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -30,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +66,7 @@ fun App(estado: LumeEstado) {
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
-        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_FASTEST)
         onDispose { sm.unregisterListener(listener) }
     }
 
@@ -101,10 +105,11 @@ fun App(estado: LumeEstado) {
         "Definições" to Icons.Default.Settings
     )
 
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(p.gradienteFundo))) {
     Scaffold(
-        containerColor = p.fundo,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = p.superficie, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = p.superficie2, tonalElevation = 0.dp) {
                 itens.forEachIndexed { i, (rotulo, icone) ->
                     NavigationBarItem(
                         selected = aba == i,
@@ -123,7 +128,7 @@ fun App(estado: LumeEstado) {
             }
         }
     ) { inner ->
-        androidx.compose.foundation.layout.Box(Modifier.padding(inner)) {
+        Box(Modifier.padding(inner)) {
             when (aba) {
                 0 -> EcraInicio(estado)
                 1 -> EcraMedicoes(estado)
@@ -131,5 +136,6 @@ fun App(estado: LumeEstado) {
                 else -> EcraAjustes(estado)
             }
         }
+    }
     }
 }

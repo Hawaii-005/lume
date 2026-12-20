@@ -10,8 +10,10 @@ App Android nativa (Kotlin, Jetpack Compose, CameraX, minSdk 26) para medir luz 
 - **Rodas de scroll** de Abertura / Velocidade / ISO: deslizar o polegar roda com inércia e encaixe em cada terço, tocar num vizinho salta para ele, cadeado por roda.
 - **Multiponto** na câmara: toca em vários pontos; EV de cada ponto, média e contraste da cena.
 - **Estúdio**: histograma ao vivo, Kelvin estimado (com tradução para balanço de brancos da câmara), zebras de queimadas/escuras com limiares ajustáveis, calculadora ND e longa exposição com temporizador Bulb, rácios principal/preenchimento a partir de duas leituras incidentes.
-- **Escalas universais** em terços de ponto: ISO 50–51200, abertura f/1.0–f/32, velocidade 60 s–1/16000. Aviso genérico de velocidade lenta e, em modo flash, lembrete para manter a velocidade igual ou abaixo da sincronização da câmara.
-- **Medições salvas** (data, fonte, EV, lux, combinação), **calibração** por fonte, **definições** (perfil, unidade, modo flash, ecrã sempre ligado com brilho controlado).
+- **Escalas universais** em terços de ponto: ISO 50–102400, abertura f/0.95–f/64, velocidade 60 s–1/16000. Aviso genérico de velocidade lenta e, em modo flash, lembrete para manter a velocidade igual ou abaixo da sincronização da câmara.
+- **Medições salvas** (data, fonte, EV, lux, combinação, Kelvin, pontos, margem) com **exportação CSV**.
+- **Precisão**: calibração em dois pontos por fonte (luz fraca e luz forte, interpolados), margem de incerteza visível (±30% sem calibrar, ±10% calibrado), deteção de cintilação (amostragem de ~120 ms), guia de posição incidente, sistema de zonas I–IX sobre os pontos, bracketing sugerido quando o contraste ≥ 4 pontos, modo cinema (fps × ângulo de obturador, regra dos 180° e ND necessário), luminância em cd/m² na refletida, gelatina por mireds no Kelvin.
+- **Definições**: unidade, modo flash, ecrã sempre ligado com brilho controlado.
 - Modo claro/escuro automático a seguir o sistema.
 
 ## Como calibrar (cartão cinzento de 18%)
@@ -49,10 +51,12 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 - `Exposicao.kt` — matemática pura (testada em `app/src/test/.../ExposicaoTest.kt`), escalas padrão em terços.
 - `Estado.kt` — estado da app, combinação/lock das rodas, persistência (SharedPreferences).
 - `Camara.kt` — CameraX: pré-visualização, análise de luma/histograma/Kelvin, zebras.
-- `Inicio.kt`, `Outros.kt`, `MainActivity.kt`, `Ui.kt`, `Tema.kt` — interface Compose.
+- `Inicio.kt`, `Outros.kt`, `MainActivity.kt`, `Ui.kt`, `Tema.kt` — interface Compose (visual Liquid Glass × One UI 10).
+- `lume-icone/` — ícone (íris pastel) em 48–1024 px, incluindo 432 px para ícone adaptativo Android e 512 px para a loja.
 
 ## Simplificações deliberadas
 
 - `ponytail:` o EV refletido vem dos parâmetros de exposição da pré-visualização e da luma média (K = 12,5 aplicado via pré-visualização) — se um dia houver acesso ao RAW, substituir por leitura de luminância real.
 - `ponytail:` o Kelvin é estimado pelos ganhos médios R/B da pré-visualização; substituir por leitura de `COLOR_CORRECTION_GAINS` se for preciso rigor.
-- `ponytail:` o vidro fosco é simulado com superfícies translúcidas; usar blur nativo (RenderEffect) em Android 12+ se se quiser o efeito real.
+- `ponytail:` o vidro líquido é simulado com superfícies translúcidas e bordas claras sobre um degradê pastel; usar blur nativo (RenderEffect) em Android 12+ se se quiser o efeito real de refração.
+- `ponytail:` a deteção de cintilação usa as leituras do sensor de luz a ~200 Hz, sem análise de frequência; trocar por FFT se for preciso distinguir 100/120 Hz.

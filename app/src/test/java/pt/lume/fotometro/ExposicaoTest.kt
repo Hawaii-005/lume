@@ -116,13 +116,43 @@ class ExposicaoTest {
 
     @Test fun escalasUniversais() {
         assertEquals(50, ISO_TODOS.first())
-        assertEquals(51200, ISO_TODOS.last())
-        assertEquals(1.0, ABERTURAS.first(), 1e-9)
-        assertEquals(32.0, ABERTURAS.last(), 1e-9)
+        assertEquals(102400, ISO_TODOS.last())
+        assertEquals(0.95, ABERTURAS.first(), 1e-9)
+        assertEquals(64.0, ABERTURAS.last(), 1e-9)
         assertEquals(60.0, TEMPOS.first().segundos, 1e-9)
         assertEquals(1.0 / 16000, TEMPOS.last().segundos, 1e-12)
         assertTrue(ISO_TODOS.zipWithNext().all { it.first < it.second })
         assertTrue(ABERTURAS.zipWithNext().all { it.first < it.second })
         assertTrue(TEMPOS.zipWithNext().all { it.first.segundos > it.second.segundos })
+    }
+    @Test fun precisaoEZonas() {
+        assertEquals(5, Exposicao.zona(12.0, 12.0))
+        assertEquals(7, Exposicao.zona(14.0, 12.0))
+        assertEquals(1, Exposicao.zona(2.0, 12.0))
+        assertEquals(9, Exposicao.zona(30.0, 12.0))
+        assertEquals(0.0, Exposicao.calibracaoInterpolada(0.0, 0.0, 10.0), 1e-9)
+        assertEquals(-0.5, Exposicao.calibracaoInterpolada(-0.5, 0.5, 4.0), 1e-9)
+        assertEquals(0.5, Exposicao.calibracaoInterpolada(-0.5, 0.5, 15.0), 1e-9)
+        assertEquals(0.0, Exposicao.calibracaoInterpolada(-0.5, 0.5, 9.5), 1e-9)
+        assertEquals(30, Exposicao.incerteza(false))
+        assertEquals(10, Exposicao.incerteza(true))
+    }
+
+    @Test fun gelatinaPorMireds() {
+        assertEquals(0, Exposicao.mireds(5600, 5600))
+        assertTrue(Exposicao.mireds(5600, 3200) < -100)
+        assertTrue(Exposicao.mireds(3200, 5600) > 100)
+        assertEquals("sem gelatina — já está igualada", Exposicao.sugestaoGelatina(5600, 5600))
+        assertTrue(Exposicao.sugestaoGelatina(5600, 5000).startsWith("CTB"))
+        assertTrue(Exposicao.sugestaoGelatina(5600, 7000).startsWith("CTO"))
+    }
+
+    @Test fun cinemaRegraDos180() {
+        assertEquals(1.0 / 50.0, Exposicao.tempoCinema(25, 180), 1e-12)
+        assertEquals(1.0 / 48.0, Exposicao.tempoCinema(24, 180), 1e-12)
+        assertEquals(1.0 / 120.0, Exposicao.tempoCinema(60, 180), 1e-12)
+        // EV 12, ISO 100, f/5.6 → ~1/125 s; cinema 25 fps 180° pede 1/50 → ND ~1.3 pontos
+        val nd = Exposicao.ndParaCinema(25, 180, 12.0, 100, 5.6)
+        assertTrue(nd > 1.0 && nd < 1.7)
     }
 }

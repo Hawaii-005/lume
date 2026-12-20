@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 data class Paleta(
     val fundo: Color,
+    val gradienteFundo: List<Color>,
     val superficie: Color,
     val superficie2: Color,
     val linha: Color,
@@ -26,10 +27,11 @@ data class Paleta(
 )
 
 val PaletaClara = Paleta(
-    fundo = Color(0xFFF2F5FA),
-    superficie = Color(0xF5FFFFFF),
-    superficie2 = Color(0xFFE6EAF1),
-    linha = Color(0x29344866),
+    fundo = Color(0xFFF6F1FB),
+    gradienteFundo = listOf(Color(0xFFFFE4F6), Color(0xFFDCEBFF), Color(0xFFD9FBEA)),
+    superficie = Color(0xB8FFFFFF),
+    superficie2 = Color(0xFFE6EAF3),
+    linha = Color(0xD9FFFFFF),
     texto = Color(0xFF1D1D1F),
     textoMudo = Color(0xFF5F6672),
     acento = Color(0xFF0071E3),
@@ -42,14 +44,15 @@ val PaletaClara = Paleta(
 )
 
 val PaletaEscura = Paleta(
-    fundo = Color(0xFF14171C),
-    superficie = Color(0xF21E2228),
-    superficie2 = Color(0xFF2A2F36),
-    linha = Color(0x24FFFFFF),
+    fundo = Color(0xFF12141F),
+    gradienteFundo = listOf(Color(0xFF1E1B2E), Color(0xFF0F172A), Color(0xFF0C1A1A)),
+    superficie = Color(0xB31E2232),
+    superficie2 = Color(0xFF2A2F40),
+    linha = Color(0x40FFFFFF),
     texto = Color(0xFFF5F5F7),
     textoMudo = Color(0xFFA7ADB8),
-    acento = Color(0xFF3DAAE9),
-    acento2 = Color(0xFF1D99F3),
+    acento = Color(0xFF2E9BFF),
+    acento2 = Color(0xFF3DAAE9),
     laranja = Color(0xFFFF8A3C),
     verde = Color(0xFF4CD07D),
     vermelho = Color(0xFFFF6B6B),

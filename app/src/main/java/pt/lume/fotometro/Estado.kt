@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -17,7 +20,10 @@ data class Medicao(
     val fonte: String,
     val ev: Double,
     val lux: Double,
-    val combo: String
+    val combo: String,
+    val kelvin: Int? = null,
+    val pontos: String = "-",
+    val margem: String = "±30%"
 )
 
 data class PontoCena(val x: Float, val y: Float, val ev: Double, val luma: Float)
@@ -56,20 +62,26 @@ class LumeEstado(private val prefs: SharedPreferences) {
     var zebraEscuras by mutableStateOf(false)
     var limiarQuente by mutableStateOf(0.95f)
     var limiarEscura by mutableStateOf(0.06f)
-    var piscar by mutableStateOf(false)
+    var cintilacao by mutableStateOf(false)
     var racioA by mutableStateOf<Long?>(null)
     var racioB by mutableStateOf<Long?>(null)
-    var aviso by mutableStateOf<String?>(null)
+    var fps by mutableStateOf(prefs.getInt("fps", 25))
+    var angulo by mutableStateOf(prefs.getInt("angulo", 180))
+    var gelAlvo by mutableStateOf(prefs.getInt("gelAlvo", 5600))
 
     val locks = mutableStateMapOf("ap" to false, "sh" to false, "iso" to false)
-    val calibracoes = mutableStateMapOf<Fonte, Double>()
+    val calBaixa = mutableStateMapOf<Fonte, Double>()
+    val calAlta = mutableStateMapOf<Fonte, Double>()
     var medicoes by mutableStateOf(listOf<Medicao>())
         private set
     private var ultimoEvResolvido = Double.NaN
+    private val amostrasLuz = ArrayDeque<Pair<Long, Double>>()
 
     init {
         Fonte.entries.forEach { f ->
-            calibracoes[f] = prefs.getFloat("cal_${f.name}", 0f).toDouble()
+            val antigo = prefs.getFloat("cal_${f.name}", 0f).toDouble()
+            calBaixa[f] = prefs.getFloat("cal_baixa_${f.name}", antigo.toFloat()).toDouble()
+            calAlta[f] = prefs.getFloat("cal_alta_${f.name}", antigo.toFloat()).toDouble()
         }
         isoIdx = ISO_TODOS.indexOf(200).coerceAtLeast(0)
         shIdx = TEMPOS.indexOfFirst { abs(it.segundos - 1.0 / 250) < 1e-6 }.coerceAtLeast(0)
@@ -84,13 +96,24 @@ class LumeEstado(private val prefs: SharedPreferences) {
     val tempo: Tempo get() = tempos[shIdx.coerceIn(0, tempos.lastIndex)]
     val iso: Int get() = isos[isoIdx.coerceIn(0, isos.lastIndex)]
 
-    fun calib(f: Fonte): Double = calibracoes[f] ?: 0.0
+    fun calBaixaDe(f: Fonte): Double = calBaixa[f] ?: 0.0
+    fun calAltaDe(f: Fonte): Double = calAlta[f] ?: 0.0
+    fun calibrado(f: Fonte): Boolean = calBaixaDe(f) != 0.0 || calAltaDe(f) != 0.0
+
+    /** Desvio calibrado (interpolação em dois pontos) para um EV medido bruto. */
+    fun calib(f: Fonte, ev: Double = 12.0): Double =
+        Exposicao.calibracaoInterpolada(calBaixaDe(f), calAltaDe(f), ev)
+
+    val incertezaPct: Int get() = Exposicao.incerteza(calibrado(fonte))
 
     /** EV da cena lido na fonte actual, já com calibração. NaN se ainda não há leitura. */
     val evBase: Double
         get() = when (fonte) {
-            Fonte.SENSOR -> luxSensor?.let { Exposicao.evIncidente(it) + calib(Fonte.SENSOR) } ?: Double.NaN
-            else -> analise?.let { it.evCena + calib(fonte) } ?: Double.NaN
+            Fonte.SENSOR -> luxSensor?.let {
+                val bruto = Exposicao.evIncidente(it)
+                bruto + calib(Fonte.SENSOR, bruto)
+            } ?: Double.NaN
+            else -> analise?.let { it.evCena + calib(fonte, it.evCena) } ?: Double.NaN
         }
 
     val evCena: Double
@@ -193,7 +216,17 @@ class LumeEstado(private val prefs: SharedPreferences) {
     }
 
     fun definirLux(lux: Float) {
-        luxSensor = lux.toDouble()
+        val l = lux.toDouble()
+        luxSensor = l
+        // Cintilação: amostras ao longo de ~120 ms (vários ciclos de 50 Hz)
+        val agora = System.nanoTime()
+        amostrasLuz.addLast(agora to l)
+        while (amostrasLuz.isNotEmpty() && agora - amostrasLuz.first().first > 120_000_000L) amostrasLuz.removeFirst()
+        if (amostrasLuz.size >= 6) {
+            val vals = amostrasLuz.map { it.second }
+            val media = vals.average()
+            cintilacao = media > 2.0 && (vals.max() - vals.min()) / media > 0.12
+        }
         sincronizarSeMudou()
     }
 
@@ -222,7 +255,7 @@ class LumeEstado(private val prefs: SharedPreferences) {
         val gx = (x * a.gw).toInt().coerceIn(0, a.gw - 1)
         val gy = (y * a.gh).toInt().coerceIn(0, a.gh - 1)
         val luma = a.grade[gy * a.gw + gx]
-        val ev = Exposicao.evDePonto(if (evValido) evCena else 12.0, luma.toDouble()) + calib(fonte)
+        val ev = Exposicao.evDePonto(if (evValido) evCena else 12.0, luma.toDouble())
         pontos = pontos + PontoCena(x, y, ev, luma)
     }
 
@@ -231,15 +264,21 @@ class LumeEstado(private val prefs: SharedPreferences) {
     fun mediaPontos(): Double = Exposicao.media(pontos.map { it.ev })
     fun contrastePontos(): Double = Exposicao.contraste(pontos.map { it.ev })
 
+    fun zonaDoPonto(p: PontoCena): Int = Exposicao.zona(p.ev, if (evValido) evCena else 12.0)
+
     fun guardarMedicao(): Boolean {
         if (!evValido) return false
+        val agora = System.currentTimeMillis()
         val m = Medicao(
-            id = System.currentTimeMillis(),
-            data = System.currentTimeMillis(),
+            id = agora,
+            data = agora,
             fonte = fonte.nome(),
             ev = evCena,
             lux = Exposicao.luxDeEv(evCena),
-            combo = comboTexto
+            combo = comboTexto,
+            kelvin = if (fonte == Fonte.SENSOR) null else analise?.kelvin,
+            pontos = if (pontos.isEmpty()) "-" else pontos.joinToString(" ") { Exposicao.formatarEv(it.ev) },
+            margem = "±${incertezaPct}%"
         )
         medicoes = listOf(m) + medicoes
         gravarMedicoes()
@@ -262,7 +301,9 @@ class LumeEstado(private val prefs: SharedPreferences) {
                 val o = arr.getJSONObject(i)
                 lista += Medicao(
                     o.getLong("id"), o.getLong("data"), o.getString("fonte"), o.getDouble("ev"),
-                    o.getDouble("lux"), o.getString("combo")
+                    o.getDouble("lux"), o.getString("combo"),
+                    if (o.has("kelvin")) o.getInt("kelvin") else null,
+                    o.optString("pontos", "-"), o.optString("margem", "±30%")
                 )
             }
             medicoes = lista
@@ -275,15 +316,40 @@ class LumeEstado(private val prefs: SharedPreferences) {
             arr.put(JSONObject().apply {
                 put("id", it.id); put("data", it.data); put("fonte", it.fonte)
                 put("ev", it.ev); put("lux", it.lux); put("combo", it.combo)
+                it.kelvin?.let { k -> put("kelvin", k) }
+                put("pontos", it.pontos); put("margem", it.margem)
             })
         }
         prefs.edit().putString("medicoes", arr.toString()).apply()
     }
 
-    fun definirCalibracao(f: Fonte, v: Double) {
+    fun csv(): String {
+        val sb = StringBuilder("data,fonte,ev,lux,combo,kelvin,pontos,margem\n")
+        val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        medicoes.forEach {
+            sb.append(df.format(Date(it.data))).append(',')
+                .append(it.fonte).append(',')
+                .append(Exposicao.fmt1(it.ev).replace(',', '.')).append(',')
+                .append(Exposicao.fmt1(it.lux).replace(',', '.')).append(',')
+                .append('"').append(it.combo).append('"').append(',')
+                .append(it.kelvin?.toString() ?: "").append(',')
+                .append(it.pontos).append(',')
+                .append(it.margem).append('\n')
+        }
+        return sb.toString()
+    }
+
+    fun definirCalibracaoBaixa(f: Fonte, v: Double) {
         val c = v.coerceIn(-2.0, 2.0)
-        calibracoes[f] = c
-        prefs.edit().putFloat("cal_${f.name}", c.toFloat()).apply()
+        calBaixa[f] = c
+        prefs.edit().putFloat("cal_baixa_${f.name}", c.toFloat()).apply()
+        resolver()
+    }
+
+    fun definirCalibracaoAlta(f: Fonte, v: Double) {
+        val c = v.coerceIn(-2.0, 2.0)
+        calAlta[f] = c
+        prefs.edit().putFloat("cal_alta_${f.name}", c.toFloat()).apply()
         resolver()
     }
 
@@ -291,14 +357,16 @@ class LumeEstado(private val prefs: SharedPreferences) {
     fun definirFlash(v: Boolean) { flash = v; prefs.edit().putBoolean("flash", v).apply() }
     fun definirManterEcra(v: Boolean) { manterEcra = v; prefs.edit().putBoolean("manter", v).apply() }
     fun definirBrilho(v: Float) { brilho = v.coerceIn(0.02f, 1f); prefs.edit().putFloat("brilho", brilho).apply() }
+    fun definirFps(v: Int) { fps = v; prefs.edit().putInt("fps", v).apply() }
+    fun definirAngulo(v: Int) { angulo = v; prefs.edit().putInt("angulo", v).apply() }
+    fun definirGelAlvo(v: Int) { gelAlvo = v; prefs.edit().putInt("gelAlvo", v).apply() }
 
     /** Rácio entre duas medições (principal, preenchimento). */
     fun racioTexto(): String? {
         val a = medicoes.firstOrNull { it.id == racioA } ?: return null
         val b = medicoes.firstOrNull { it.id == racioB } ?: return null
         val r = Exposicao.racio(a.ev, b.ev)
-        val texto = if (abs(r - r.toInt()) < 0.05) "${r.toInt()} : 1" else Exposicao.fmt1(r) + " : 1"
-        return texto
+        return if (abs(r - r.toInt()) < 0.05) "${r.toInt()} : 1" else Exposicao.fmt1(r) + " : 1"
     }
 
     fun avisos(): List<String> {
@@ -330,6 +398,14 @@ enum class Fonte {
 
 fun fmtAbertura(n: Double): String {
     if (abs(n - n.toInt()) < 0.01) return n.toInt().toString()
-    val s = String.format("%.1f", n)
-    return s.replace('.', ',').trimEnd('0').trimEnd(',')
+    val s = String.format("%.2f", n).replace('.', ',').trimEnd('0').trimEnd(',')
+    return s
+}
+
+/** Escreve as medições num CSV na pasta da app e devolve o caminho. */
+fun exportarCsv(ctx: android.content.Context, estado: LumeEstado): String {
+    val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+    val f = java.io.File(dir, "lume-medicoes.csv")
+    f.writeText(estado.csv())
+    return f.absolutePath
 }

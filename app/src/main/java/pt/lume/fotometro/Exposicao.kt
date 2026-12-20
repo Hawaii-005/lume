@@ -124,21 +124,61 @@ object Exposicao {
         val s = (t - m * 60).roundToInt()
         return if (s > 0) "$m min $s s" else "$m min"
     }
+
+    /** Zona de exposição (I–IX) de um ponto, relativa ao EV médio da cena. */
+    fun zona(evPonto: Double, evMedio: Double): Int =
+        (5 + (evPonto - evMedio).roundToInt()).coerceIn(1, 9)
+
+    val ZONAS = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")
+
+    /** Diferença em mireds entre a luz medida (k) e a temperatura alvo (alvoK). */
+    fun mireds(alvoK: Int, k: Int): Int =
+        (1000000.0 / alvoK - 1000000.0 / k).roundToInt()
+
+    /** Sugestão de gelatina de correção (CTO/CTB) para igualar a luz a alvoK. */
+    fun sugestaoGelatina(alvoK: Int, k: Int): String {
+        val m = mireds(alvoK, k)
+        if (abs(m) < 15) return "sem gelatina — já está igualada"
+        val tipo = if (m > 0) "CTO (aquecer)" else "CTB (arrefecer)"
+        val forca = when {
+            abs(m) < 60 -> "¼"
+            abs(m) < 110 -> "½"
+            else -> "inteira"
+        }
+        return "$tipo $forca"
+    }
+
+    /** Interpolação da calibração em dois pontos (luz fraca EV 4, luz forte EV 15). */
+    fun calibracaoInterpolada(baixa: Double, alta: Double, ev: Double): Double {
+        val f = ((ev - 4.0) / 11.0).coerceIn(0.0, 1.0)
+        return baixa + (alta - baixa) * f
+    }
+
+    /** Margem de incerteza em percentagem: ±30% sem calibrar, ±10% com dois pontos. */
+    fun incerteza(calibrado: Boolean): Int = if (calibrado) 10 else 30
+
+    /** Velocidade de obturador para cinema: ângulo/(360×fps). */
+    fun tempoCinema(fps: Int, angulo: Int): Double = angulo / (360.0 * fps)
+
+    /** Paragens de ND necessárias para manter a abertura N à velocidade de cinema. */
+    fun ndParaCinema(fps: Int, angulo: Int, ev: Double, iso: Int, n: Double): Double =
+        log2(tempoCinema(fps, angulo) / tempoSugerido(ev, iso, n))
 }
 
 data class Tempo(val segundos: Double, val rotulo: String)
 
-/** Aberturas padrão em terços de ponto, de f/1.0 a f/32. */
+/** Aberturas padrão em terços de ponto, de f/0.95 a f/64. */
 val ABERTURAS = listOf(
-    1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6,
-    6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 29.0, 32.0
+    0.95, 1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6,
+    6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 29.0, 32.0,
+    36.0, 40.0, 45.0, 51.0, 57.0, 64.0
 )
 
-/** ISOs padrão em terços de ponto, de 50 a 51200. */
+/** ISOs padrão em terços de ponto, de 50 a 102400. */
 val ISO_TODOS = listOf(
     50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000,
     2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600, 32000, 40000,
-    51200
+    51200, 64000, 80000, 102400
 )
 
 private fun t(s: Double, r: String) = Tempo(s, r)
