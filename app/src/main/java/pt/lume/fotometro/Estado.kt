@@ -17,8 +17,7 @@ data class Medicao(
     val fonte: String,
     val ev: Double,
     val lux: Double,
-    val combo: String,
-    val perfil: String
+    val combo: String
 )
 
 data class PontoCena(val x: Float, val y: Float, val ev: Double, val luma: Float)
@@ -37,8 +36,6 @@ class AnaliseCamara(
 
 class LumeEstado(private val prefs: SharedPreferences) {
     var fonte by mutableStateOf(Fonte.SENSOR)
-    var perfil by mutableStateOf(PERFIL_5D)
-        private set
     var apIdx by mutableStateOf(12)
     var shIdx by mutableStateOf(0)
     var isoIdx by mutableStateOf(0)
@@ -74,17 +71,15 @@ class LumeEstado(private val prefs: SharedPreferences) {
         Fonte.entries.forEach { f ->
             calibracoes[f] = prefs.getFloat("cal_${f.name}", 0f).toDouble()
         }
-        val idPerfil = prefs.getString("perfil", "5d")
-        perfil = PERFIS.firstOrNull { it.id == idPerfil } ?: PERFIL_5D
-        isoIdx = perfil.isos.indexOf(200).coerceAtLeast(0)
-        shIdx = perfil.tempos.indexOfFirst { abs(it.segundos - 1.0 / 250) < 1e-6 }.coerceAtLeast(0)
+        isoIdx = ISO_TODOS.indexOf(200).coerceAtLeast(0)
+        shIdx = TEMPOS.indexOfFirst { abs(it.segundos - 1.0 / 250) < 1e-6 }.coerceAtLeast(0)
         apIdx = ABERTURAS.indexOf(5.6)
         carregarMedicoes()
         resolver()
     }
 
-    val tempos: List<Tempo> get() = perfil.tempos
-    val isos: List<Int> get() = perfil.isos
+    val tempos: List<Tempo> get() = TEMPOS
+    val isos: List<Int> get() = ISO_TODOS
     val abertura: Double get() = ABERTURAS[apIdx.coerceIn(0, ABERTURAS.lastIndex)]
     val tempo: Tempo get() = tempos[shIdx.coerceIn(0, tempos.lastIndex)]
     val iso: Int get() = isos[isoIdx.coerceIn(0, isos.lastIndex)]
@@ -120,17 +115,6 @@ class LumeEstado(private val prefs: SharedPreferences) {
         bloqueado = false
         bloqueadoEv = null
         ultimoEvResolvido = Double.NaN
-        resolver()
-    }
-
-    fun definirPerfil(p: PerfilCorpo) {
-        if (perfil.id == p.id) return
-        val isoAtual = iso
-        val tAtual = tempo.segundos
-        perfil = p
-        prefs.edit().putString("perfil", p.id).apply()
-        isoIdx = Exposicao.maisProximoLog(isoAtual.toDouble(), isos.map { it.toDouble() })
-        shIdx = Exposicao.maisProximoLog(tAtual, tempos.map { it.segundos })
         resolver()
     }
 
@@ -240,8 +224,7 @@ class LumeEstado(private val prefs: SharedPreferences) {
             fonte = fonte.nome(),
             ev = evCena,
             lux = Exposicao.luxDeEv(evCena),
-            combo = comboTexto,
-            perfil = perfil.nomeCurto()
+            combo = comboTexto
         )
         medicoes = listOf(m) + medicoes
         gravarMedicoes()
@@ -264,7 +247,7 @@ class LumeEstado(private val prefs: SharedPreferences) {
                 val o = arr.getJSONObject(i)
                 lista += Medicao(
                     o.getLong("id"), o.getLong("data"), o.getString("fonte"), o.getDouble("ev"),
-                    o.getDouble("lux"), o.getString("combo"), o.getString("perfil")
+                    o.getDouble("lux"), o.getString("combo")
                 )
             }
             medicoes = lista
@@ -276,7 +259,7 @@ class LumeEstado(private val prefs: SharedPreferences) {
         medicoes.forEach {
             arr.put(JSONObject().apply {
                 put("id", it.id); put("data", it.data); put("fonte", it.fonte)
-                put("ev", it.ev); put("lux", it.lux); put("combo", it.combo); put("perfil", it.perfil)
+                put("ev", it.ev); put("lux", it.lux); put("combo", it.combo)
             })
         }
         prefs.edit().putString("medicoes", arr.toString()).apply()
@@ -307,11 +290,9 @@ class LumeEstado(private val prefs: SharedPreferences) {
         val out = mutableListOf<String>()
         val t = tempo.segundos
         if (t > 1.0 / 60) out += "Velocidade lenta para segurar à mão — tripé ou sobe o ISO."
-        if (flash && t < perfil.sync) out += "Acima da sincronização de flash (1/${(1.0 / perfil.sync).toInt()}) deste corpo."
+        if (flash) out += "Modo flash: mantém a velocidade igual ou abaixo da sincronização da tua câmara (consulta o manual)."
         if (iso >= 3200) out += "ISO alto num sensor desta geração: espera ruído nas sombras."
         if (evValido && evCena < 2.0) out += "Luz muito fraca: a leitura perde confiança abaixo de EV 2."
-        if (pontos.size > 1 && contrastePontos() > perfil.gamaDinamica)
-            out += "Contraste da cena (${Exposicao.fmt1(contrastePontos())} pt) excede a gama típica do sensor (${Exposicao.fmt1(perfil.gamaDinamica)} pt)."
         return out
     }
 }

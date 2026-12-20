@@ -2,9 +2,7 @@ package pt.lume.fotometro
 
 import kotlin.math.abs
 import kotlin.math.ln
-import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -126,36 +124,27 @@ object Exposicao {
         val s = (t - m * 60).roundToInt()
         return if (s > 0) "$m min $s s" else "$m min"
     }
-
-    fun formatarEscala(ev: Double): String = "EV 1 a 20 · " + formatarEv(ev)
 }
 
 data class Tempo(val segundos: Double, val rotulo: String)
 
-data class PerfilCorpo(
-    val id: String,
-    val nome: String,
-    val isoMin: Int,
-    val isoMax: Int,
-    val maisRapido: Double,
-    val sync: Double,
-    val gamaDinamica: Double
-) {
-    val isos: List<Int> get() = ISO_TODOS.filter { it in isoMin..isoMax }
-    val tempos: List<Tempo> get() = TEMPOS.filter { it.segundos >= maisRapido }
-    fun nomeCurto() = if (id == "5d") "5D Mark II" else "1100D"
-}
+/** Aberturas padrão em terços de ponto, de f/0.95 a f/64. */
+val ABERTURAS = listOf(
+    0.95, 1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6,
+    6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 29.0, 32.0,
+    36.0, 40.0, 45.0, 51.0, 57.0, 64.0
+)
 
-val PERFIL_5D = PerfilCorpo("5d", "Canon EOS 5D Mark II", 50, 25600, 1.0 / 8000, 1.0 / 200, 11.3)
-val PERFIL_1100D = PerfilCorpo("1100", "Canon EOS 1100D", 100, 6400, 1.0 / 4000, 1.0 / 200, 10.3)
-val PERFIS = listOf(PERFIL_5D, PERFIL_1100D)
-
-val ABERTURAS = listOf(1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 14.0, 16.0, 18.0, 20.0, 22.0)
-
-val ISO_TODOS = listOf(50, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600)
+/** ISOs padrão em terços de ponto, de 50 a 102400. */
+val ISO_TODOS = listOf(
+    50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000,
+    2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600, 32000, 40000,
+    51200, 64000, 80000, 102400
+)
 
 private fun t(s: Double, r: String) = Tempo(s, r)
 
+/** Velocidades padrão em terços de ponto, de 30 s a 1/8000. */
 val TEMPOS = listOf(
     t(30.0, "30″"), t(25.0, "25″"), t(20.0, "20″"), t(15.0, "15″"), t(13.0, "13″"), t(10.0, "10″"),
     t(8.0, "8″"), t(6.0, "6″"), t(5.0, "5″"), t(4.0, "4″"), t(3.2, "3,2″"), t(2.5, "2,5″"), t(2.0, "2″"),

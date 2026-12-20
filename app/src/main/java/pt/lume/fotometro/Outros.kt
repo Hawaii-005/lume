@@ -60,7 +60,7 @@ fun EcraMedicoes(estado: LumeEstado) {
                             )
                             Text(m.combo, color = p.texto, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             Text(
-                                "${DateFormat.format("dd/MM/yyyy HH:mm", m.data)} · ${m.fonte} · ${m.perfil}",
+                                "${DateFormat.format("dd/MM/yyyy HH:mm", m.data)} · ${m.fonte}",
                                 color = p.textoMudo, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
                             )
                         }
@@ -89,7 +89,7 @@ fun EcraCalibracao(estado: LumeEstado) {
             modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp)
         )
         Text(
-            "O sensor do telemóvel desvia tipicamente 0,5 a 1 ponto sem calibração. Com um cartão cinzento de 18% em luz uniforme: a Canon mede, o Lume mede ao lado, e ajustas o desvio até os valores baterem. O desvio fica guardado por fonte.",
+            "O sensor do telemóvel desvia tipicamente 0,5 a 1 ponto sem calibração. Com um cartão cinzento de 18% em luz uniforme: a câmara mede, o Lume mede ao lado, e ajustas o desvio até os valores baterem. O desvio fica guardado por fonte.",
             color = p.textoMudo, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp)
         )
         Fonte.entries.forEach { f ->
@@ -139,19 +139,6 @@ fun EcraAjustes(estado: LumeEstado) {
             modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp)
         )
         Cartao {
-            Rotulo("Perfil do corpo")
-            Segmentado(
-                listOf("EOS 5D Mark II", "EOS 1100D"),
-                PERFIS.indexOfFirst { it.id == estado.perfil.id }.coerceAtLeast(0),
-                Modifier.padding(top = 8.dp)
-            ) { estado.definirPerfil(PERFIS[it]) }
-            val pf = estado.perfil
-            Text(
-                "ISO ${pf.isoMin}–${pf.isoMax} · obturador 30 s–1/${(1.0 / pf.maisRapido).toInt()} · sincronização 1/${(1.0 / pf.sync).toInt()} · gama típica ${Exposicao.fmt1(pf.gamaDinamica)} pt",
-                color = p.textoMudo, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-        Cartao {
             Rotulo("Unidade da leitura")
             Segmentado(listOf("Lux", "Foot-candles", "EV"), listOf("lux", "fc", "ev").indexOf(estado.unidade).coerceAtLeast(0), Modifier.padding(top = 8.dp)) {
                 estado.definirUnidade(listOf("lux", "fc", "ev")[it])
@@ -160,7 +147,7 @@ fun EcraAjustes(estado: LumeEstado) {
         Cartao {
             LinhaSwitch(
                 "Modo flash",
-                "Avisa quando a velocidade fica acima da sincronização do corpo (1/200).",
+                "Lembra que a velocidade deve ficar igual ou abaixo da sincronização da tua câmara (consulta o manual).",
                 estado.flash, { estado.definirFlash(it) }
             )
             LinhaSwitch(
@@ -192,7 +179,7 @@ fun EcraAjustes(estado: LumeEstado) {
         Cartao {
             Rotulo("Sobre")
             Text(
-                "Lume 1.0 — fotómetro para Canon EOS 5D Mark II e EOS 1100D. Sem contas, sem rede, tudo local no telemóvel.",
+                "Lume 1.1 — fotómetro universal para qualquer câmara (DSLR, mirrorless, telemóvel ou película). Sem contas, sem rede, tudo local no telemóvel.",
                 color = p.textoMudo, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
             )
         }

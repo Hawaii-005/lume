@@ -84,7 +84,7 @@ fun EcraInicio(estado: LumeEstado) {
             Text(".", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.acento2)
             Spacer(Modifier.weight(1f))
             Text(
-                "${estado.perfil.nomeCurto()} · M",
+                "Universal · M",
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 color = p.textoMudo
@@ -197,7 +197,7 @@ private fun CartaoCombinacao(estado: LumeEstado) {
         val veredito = when {
             !valido -> "Sem leitura desta fonte."
             kotlin.math.abs(d) <= 0.2 ->
-                "Exposição certa. Marca ISO ${estado.iso} · f/${fmtAbertura(estado.abertura)} · ${estado.tempo.rotulo} na Canon, em modo M."
+                "Exposição certa. Marca ISO ${estado.iso} · f/${fmtAbertura(estado.abertura)} · ${estado.tempo.rotulo} na tua câmara, em modo M."
             d > 0 -> "Sobreexposta ${Exposicao.fmt1(d)} pontos. Toca em Aplicar sugestão."
             else -> "Subexposta ${Exposicao.fmt1(-d)} pontos. Toca em Aplicar sugestão."
         }
@@ -531,14 +531,14 @@ private fun AbaKelvin(estado: LumeEstado) {
         }
         val preset = when {
             k == null -> null
-            k < 3400 -> "Tungsténio (ou K manual a $k)"
-            k < 4700 -> "Fluorescente / branco (ou K manual a $k)"
-            k < 6000 -> "Luz do dia (ou K manual a $k)"
-            k < 7000 -> "Nublado (ou K manual a $k)"
-            else -> "Sombra (ou K manual a $k)"
+            k < 3400 -> "Tungsténio"
+            k < 4700 -> "Fluorescente"
+            k < 6000 -> "Luz do dia"
+            k < 7000 -> "Nublado"
+            else -> "Sombra"
         }
         Text(
-            if (preset != null) "Na Canon: $preset" else "Abre a câmara para estimar a temperatura de cor.",
+            if (preset != null) "Na câmara: balanço de brancos ≈ $k K — preset $preset (ou K manual)." else "Abre a câmara para estimar a temperatura de cor.",
             color = p.texto, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
         )
         Text(
@@ -577,7 +577,7 @@ private fun AbaNd(estado: LumeEstado) {
         Text(
             when {
                 estado.nd == 0 -> "Escolhe um ND na zona do polegar (ND64 para água sedosa, ND1000 para nuvens em movimento)."
-                final > 30 -> "Modo Bulb: ${Exposicao.formatarTempo(final)} passa dos 30 s do obturador. Usa temporizador e liga a redução de ruído de longa exposição na Canon."
+                final > 30 -> "Modo Bulb: ${Exposicao.formatarTempo(final)} passa dos 30 s do obturador. Usa temporizador e liga a redução de ruído de longa exposição na câmara."
                 final > 1 -> "Tripé obrigatório a ${Exposicao.formatarTempo(final)}. Espelho levantado e disparador remoto evitam vibração."
                 else -> "Ainda dá para segurar com cuidado, mas o efeito de longa exposição pede ND mais forte."
             },

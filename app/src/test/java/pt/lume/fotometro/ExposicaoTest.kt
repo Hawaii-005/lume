@@ -38,7 +38,7 @@ class ExposicaoTest {
         val t = Exposicao.tempoSugerido(12.0, 200, 5.6)
         assertEquals(31.36 / 8192.0, t, 1e-9)
         val iso100 = Exposicao.tempoSugerido(12.0, 100, 5.6)
-        val tempos = PERFIL_5D.tempos.map { it.segundos }
+        val tempos = TEMPOS.map { it.segundos }
         val i = Exposicao.maisProximoLog(iso100, tempos)
         assertEquals(1.0 / 125.0, tempos[i], 1e-9)
     }
@@ -114,14 +114,15 @@ class ExposicaoTest {
         assertEquals("0", rotuloCompensacao(0.0))
     }
 
-    @Test fun perfisCanon() {
-        assertEquals(listOf(1.0 / 200), PERFIS.map { it.sync }.distinct())
-        assertTrue(PERFIL_5D.tempos.last().segundos >= 1.0 / 8000)
-        assertTrue(PERFIL_1100D.tempos.last().segundos >= 1.0 / 4000)
-        assertEquals(1.0 / 4000.0, PERFIL_1100D.tempos.last().segundos, 1e-9)
-        assertEquals(100, PERFIL_1100D.isos.first())
-        assertEquals(6400, PERFIL_1100D.isos.last())
-        assertEquals(50, PERFIL_5D.isos.first())
-        assertEquals(25600, PERFIL_5D.isos.last())
+    @Test fun escalasUniversais() {
+        assertEquals(50, ISO_TODOS.first())
+        assertEquals(102400, ISO_TODOS.last())
+        assertEquals(0.95, ABERTURAS.first(), 1e-9)
+        assertEquals(64.0, ABERTURAS.last(), 1e-9)
+        assertEquals(30.0, TEMPOS.first().segundos, 1e-9)
+        assertEquals(1.0 / 8000, TEMPOS.last().segundos, 1e-12)
+        assertTrue(ISO_TODOS.zipWithNext().all { it.first < it.second })
+        assertTrue(ABERTURAS.zipWithNext().all { it.first < it.second })
+        assertTrue(TEMPOS.zipWithNext().all { it.first.segundos > it.second.segundos })
     }
 }
