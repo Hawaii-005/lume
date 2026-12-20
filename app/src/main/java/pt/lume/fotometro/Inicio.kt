@@ -262,8 +262,14 @@ private fun CartaoArco(estado: LumeEstado) {
             val marcas = listOf("1" to 0.0, "10" to 1.0, "100" to 2.0, "1K" to 3.0, "10K" to 4.0, "100K" to 5.0)
             marcas.forEach { (txt, dec) ->
                 val a = Math.toRadians(180.0 + dec / 5.0 * 180.0)
-                val lx = cx + (r + 20.dp.toPx()) * cos(a).toFloat()
-                val ly = cy + (r + 20.dp.toPx()) * sin(a).toFloat() + 4.dp.toPx()
+                val raio = r + 14.dp.toPx()
+                tp.textAlign = when {
+                    dec <= 0.01 -> android.graphics.Paint.Align.RIGHT
+                    dec >= 4.99 -> android.graphics.Paint.Align.LEFT
+                    else -> android.graphics.Paint.Align.CENTER
+                }
+                val lx = (cx + raio * cos(a).toFloat()).coerceIn(8.dp.toPx(), w - 8.dp.toPx())
+                val ly = (cy + raio * sin(a).toFloat() + 4.dp.toPx()).coerceIn(12.dp.toPx(), h)
                 drawContext.canvas.nativeCanvas.drawText(txt, lx, ly, tp)
             }
         }

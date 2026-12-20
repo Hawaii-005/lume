@@ -37,7 +37,7 @@ val PaletaClara = Paleta(
     laranja = Color(0xFFE85D04),
     verde = Color(0xFF1F9D55),
     vermelho = Color(0xFFE5484D),
-    aviso = Color(0xFFD97706),
+    aviso = Color(0xFFB45309),
     sobreAcento = Color.White
 )
 
